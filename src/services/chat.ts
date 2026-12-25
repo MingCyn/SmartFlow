@@ -1,17 +1,19 @@
 // Chatbot. Free text is answered by the LLM via /api/chat (Groq, key held server-side),
 // grounded in the app's safety data, reports and live weather. Keyword intents still
 // pick the mascot mood and quick links, and are the offline fallback.
+// Without an AI backend (static demo, no key) replies are simulated from the same live app data.
 // Safety-critical replies never contain generated text: danger is caught locally first,
 // sets `critical`, and the UI renders the frozen lines from src/constants/lifeCritical.ts.
 import { translate, type TKey } from '../i18n'
 import { STATUS_META } from '../lib/status'
 import type { Lang } from '../store/settings'
-import { respond } from './client'
+import { aiUnavailable, respond } from './client'
 import { getMyReports } from './reports'
 import { getSafety } from './safety'
 import { getWeather, weatherLabel } from './weather'
 import { planEvacuation, planFacts, type EvacPlan } from './evacuation'
-import { TOWNSHIP_CENTER } from './cells'
+import { CELL_GEOMETRY, TOWNSHIP_CENTER } from './cells'
+import { getZoneGuide } from './zoneGuide'
 import { floodAnchor, getFloodAreas, LEVEL_DEPTH, type FloodArea } from './floods'
 import { depthLabel } from '../components/DepthPicker'
 import { useGeo } from '../store/location'
@@ -28,7 +30,12 @@ export interface BotReply {
   critical?: boolean
   /** Pinned start, destination and safest route, drawn as a map under the reply. */
   route?: EvacPlan
+  /** True when a scripted demo reply stands in for the AI. */
+  simulated?: boolean
 }
+
+/** No AI backend on this host, as opposed to a request that failed. */
+class NoAiError extends Error {}
 
 // Order matters: danger is always checked first.
 const INTENTS: [Intent, RegExp][] = [
@@ -99,6 +106,7 @@ async function askLlm(history: ChatTurn[], lang: Lang, extra: string[] = []): Pr
     body: JSON.stringify({ lang, history, context: await buildContext(lang, extra) }),
     signal: AbortSignal.timeout(25_000),
   })
+  if (aiUnavailable(res)) throw new NoAiError()
   if (!res.ok) throw new Error(`chat ${res.status}`)
   const { text } = (await res.json()) as { text: string }
   if (!text) throw new Error('empty reply')
@@ -122,9 +130,36 @@ export async function askBot(message: string, lang: Lang, history: ChatTurn[] = 
       // The flood list stays too, so the live areas show exactly as the map has them.
       items: local.intent === 'bring' || local.intent === 'flood' ? local.items : undefined,
     }
-  } catch {
-    return local
+  } catch (e) {
+    return e instanceof NoAiError ? simulateReply(message, lang, local) : local
   }
+}
+
+/** Scripted demo reply: app data only, after a short pause so Titis visibly thinks. */
+async function simulateReply(message: string, lang: Lang, local: BotReply): Promise<BotReply> {
+  const tr = (k: TKey, v?: Record<string, string | number>) => translate(lang, k, v)
+  let reply = local
+  if (local.intent === 'fallback') {
+    const id = message.match(/\bzone?\s*([a-z]\d+)\b/i)?.[1].toUpperCase()
+    if (id && CELL_GEOMETRY.some((c) => c.id === id)) {
+      const guide = await getZoneGuide(id, lang)
+      reply = {
+        intent: 'answer',
+        text: `${tr('guide.title', { zone: tr('zone', { id }) })}: ${tr(`guide.level.${guide.level}`)}.`,
+        items: guide.steps,
+        links: [{ to: `/advice?cell=${id}`, label: tr('nav.advice') }],
+      }
+    } else if (/\b(weather|rain|raining|storm|forecast|cuaca|hujan|ribut|ramalan)\b/i.test(message)) {
+      const w = await getWeather(useGeo.getState().position ?? TOWNSHIP_CENTER, AbortSignal.timeout(4000)).catch(() => null)
+      reply = {
+        intent: 'answer',
+        text: w ? tr('bot.weather', { label: weatherLabel(w.code, lang), temp: Math.round(w.tempC), mm: w.next3hMm }) : tr('bot.weatherNone'),
+      }
+    } else {
+      reply = { ...local, text: tr('bot.simFallback') }
+    }
+  }
+  return respond({ ...reply, simulated: true }, 900)
 }
 
 async function keywordReply(message: string, lang: Lang): Promise<BotReply> {

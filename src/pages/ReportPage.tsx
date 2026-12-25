@@ -271,12 +271,12 @@ export default function ReportPage() {
                 <span>
                   {ai.depth ? (
                     <>
-                      <strong>{t(depthLabel(ai.depth))}.</strong> {t('report.aiSuggested', { pct: Math.round(ai.confidence * 100) })}
+                      <strong>{t(depthLabel(ai.depth))}.</strong> {t(ai.simulated ? 'report.simSuggested' : 'report.aiSuggested', { pct: Math.round(ai.confidence * 100) })}
                     </>
                   ) : (
                     t('report.aiNone')
                   )}{' '}
-                  <span className="text-sm text-primary-800">({t('report.aiLabel')})</span>
+                  <span className="text-sm text-primary-800">({t(ai.simulated ? 'report.simLabel' : 'report.aiLabel')})</span>
                   {ai.summary && <span className="mt-1 block text-sm text-primary-800">{ai.summary}</span>}
                 </span>
               </p>

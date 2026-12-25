@@ -301,6 +301,7 @@ export default function ChatPage() {
                     ))}
                   </div>
                 )}
+                {m.simulated && <p className="mt-2 text-sm text-slate-700">{t('chat.simulated')}</p>}
                 <div className="mt-1">
                   <button
                     type="button"

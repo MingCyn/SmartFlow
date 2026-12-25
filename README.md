@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Copy `.env.example` to `.env` and set `GROQ_API_KEY` (chatbot and photo depth AI). Open http://localhost:5173. Without a key the chat falls back to keyword answers and photo depth must be picked by hand.
+Copy `.env.example` to `.env` and set `GROQ_API_KEY` (chatbot and photo depth AI). Open http://localhost:5173. Without a key, or on a static host without the `/api` routes, chat replies and the photo depth suggestion are simulated and labelled as such.
 
 The live camera and GPS need a secure origin: `localhost` works, and so does HTTPS. On a phone over plain `http://<LAN IP>`, the camera button falls back to the phone's own camera app. To try the installable PWA (manifest and service worker), run `npm run build && npm run preview`.
 
@@ -19,8 +19,8 @@ The live camera and GPS need a secure origin: `localhost` works, and so does HTT
 | --- | --- |
 | Live weather and 6-hour rain outlook | **Real.** Open-Meteo, free, no key |
 | Your GPS position, live dot on maps | **Real.** Browser geolocation; only used on the device |
-| Photo depth suggestion | **Real AI** (Groq vision) when `GROQ_API_KEY` is set. Without a key there is no suggestion and the resident picks the depth by hand |
-| Titis chat answers | **Real AI** (Groq LLM) when the key is set, grounded only in the app's data; keyword answers otherwise. Danger messages never reach the AI |
+| Photo depth suggestion | **Real AI** (Groq vision) when `GROQ_API_KEY` is set. Otherwise **simulated**: an example depth, not based on what the photo shows, labelled "simulated" |
+| Titis chat answers | **Real AI** (Groq LLM) when the key is set, grounded only in the app's data. Otherwise **simulated**: scripted answers from the app's data, labelled "Simulated demo reply". Danger messages never reach the AI |
 | Life-critical safety lines and advisory banner | **Fixed text** in `src/constants/lifeCritical.ts`. Nothing generated can change them |
 | Zones, population, drain and rain sensor readings | **Simulated** (`src/mocks/cells.json`). No real sensors |
 | The 40 resident reports | **Simulated** (`src/mocks/reports.json`), timestamps shifted to "the last hour" on load |

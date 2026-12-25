@@ -7,6 +7,14 @@ export function respond<T>(data: T, latency = LATENCY_MS): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(structuredClone(data)), latency))
 }
 
+/**
+ * True when a reply from an /api AI route means no AI backend exists here: a static host
+ * without the route (404, 405) or no GROQ_API_KEY (503). Callers then simulate the answer.
+ */
+export function aiUnavailable(res: Response): boolean {
+  return res.status === 404 || res.status === 405 || res.status === 503
+}
+
 export function readLocal<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key)
